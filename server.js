@@ -2,7 +2,7 @@
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 const G = require('./game-state'), IG = require('./instagram'), { parseCommand, CITIES, canonCity } = require('./parse');
 const PORT = process.env.PORT || 3000, PASS = process.env.ADMIN_PASSWORD || '';
-const PUB = path.join(__dirname, 'public'), NAME = process.env.GAME_NAME || 'Posledný salaš';
+const PUB = __dirname, NAME = process.env.GAME_NAME || 'Posledný salaš';
 const FILES = { '/': 'index.html', '/admin': 'admin.html', '/reel': 'index.html', '/sukromie': 'sukromie.html', '/core.js': 'core.js', '/app.js': 'app.js', '/studio.js': 'studio.js' };
 const fails = new Map(), joins = new Map();
 const ipOf = req => String(req.headers['x-forwarded-for'] || req.socket.remoteAddress).split(',').pop().trim();
