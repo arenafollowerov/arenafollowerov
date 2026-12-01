@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="sk"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<title>{{NAME}} – aréna</title>
+<meta name="description" content="Zabi príšeru skôr, než utečie a rozbije salaše.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap">
+<style>
+:root{--panel:#201536f2;--card:#2e214a;--ink:#f7efdf;--mut:#bcaed6;--acc:#ffcf4a;--line:#46356b}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#120c20;color:var(--ink);font:500 16px/1.4 "Baloo 2",system-ui,sans-serif}
+#stage{position:relative;width:min(100%,75dvh);height:100vh;height:100dvh;margin:0 auto;overflow:hidden;background:#f6b873;touch-action:none;user-select:none}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%}#c{pointer-events:none}
+.ui{transition:opacity .2s,transform .2s,visibility .2s}
+#stage.clean .ui{opacity:0;visibility:hidden;transform:translateY(12px)}
+#nav{position:absolute;z-index:5;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#nav button{background:#201536ee;padding:10px 4px}
+#nav button.on,button.go{background:var(--acc);color:#2a1c44;border-color:transparent}
+#sheet{position:absolute;z-index:4;left:8px;right:8px;bottom:calc(66px + env(safe-area-inset-bottom,0px));max-height:56%;overflow-y:auto;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px;touch-action:pan-y;overscroll-behavior:contain;user-select:text}
+#sheet[hidden],.tab[hidden],#gest[hidden],#sel[hidden]{display:none}
+#zm{position:absolute;z-index:3;right:8px;top:26%;display:grid;gap:6px}
+#zm button{width:40px;height:40px;padding:0;font-size:19px;background:#201536cc}
+#stage.open #zm{display:none}
+#sel{position:absolute;z-index:3;left:12px;right:12px;bottom:calc(96px + env(safe-area-inset-bottom,0px));background:#201536e6;border-radius:12px;padding:8px 12px;font-size:14px}
+button{font:700 15px "Baloo 2",system-ui,sans-serif;padding:9px 12px;border-radius:11px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.on{outline:3px solid var(--acc)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:1px}
+h2{font-size:19px;margin:0 0 6px;font-weight:800}h3{font-size:14px;margin:12px 0 5px;color:var(--acc)}
+p{margin:0 0 8px}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:3px}
+.chips button{white-space:nowrap;flex:0 0 auto;padding:6px 11px}
+.chips button.sw{width:32px;height:32px;padding:0;border-radius:50%}
+input{width:100%;font:inherit;padding:9px 11px;border-radius:10px;border:1px solid var(--line);background:#150e26;color:var(--ink);min-width:0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+#join{width:100%;margin-top:12px;font-size:17px}
+table{width:100%;border-collapse:collapse;font-size:14px}td{padding:5px 4px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+tr.you td{color:var(--acc);font-weight:700}
+.mut{color:var(--mut);font-size:13px}
+details{margin-top:12px}summary{cursor:pointer;color:var(--mut);font-size:13px}
+
+#off{position:absolute;z-index:6;top:150px;left:20%;right:20%;text-align:center;background:#a8382c;border-radius:10px;font-size:14px}
+#off[hidden],#save[hidden],#del[hidden],#demoB[hidden],#how[hidden],#col[hidden],#stage[hidden],#studio[hidden],#dl[hidden]{display:none}
+#cmd{display:block;background:#150e26;border:1px dashed var(--acc);border-radius:10px;padding:10px;margin:6px 0;user-select:all;overflow-wrap:anywhere}
+.big{width:100%;margin-top:6px;font-size:17px}
+body.studio{overflow:auto;height:auto}
+#studio{display:flex;flex-wrap:wrap;gap:16px;padding:16px;justify-content:center;align-items:flex-start}
+#reel{width:min(100%,calc((100dvh - 32px)*.5625));aspect-ratio:9/16;border-radius:14px;background:#000}
+#studio aside{width:min(100%,340px);display:grid;gap:10px}#studio select{width:100%;font:inherit;padding:8px;border-radius:10px;background:#150e26;color:var(--ink);border:1px solid var(--line)}
+#studio input[type=checkbox]{width:auto}#dl{color:var(--acc);font-weight:800;font-size:18px}
+</style></head><body>
+<div id="stage" class="open">
+<canvas id="gl" aria-label="3D aréna s drakom a bojovníkmi"></canvas><canvas id="c" width="540" height="960"></canvas>
+<div id="off" hidden>Spojenie vypadlo, skúšam znova…</div>
+<div id="zm" class="ui"><button id="zi" aria-label="Priblížiť">＋</button><button id="zo" aria-label="Oddialiť">－</button><button id="zy" aria-label="Môj bojovník">🎯</button><button id="zr" aria-label="Celá aréna">⟲</button></div>
+<div id="sel" hidden></div>
+<div id="sheet" class="ui">
+<section class="tab" id="t-boj">
+<h2 id="bojT">Pridaj sa do boja</h2>
+<div id="gest" hidden><div class="mut">Povedz svojmu panáčikovi, čo má spraviť (vidíš to na svojom displeji):</div><div class="row"><button id="e1">💃 Zatancuj</button><button id="e2">🦘 Vyskoč</button><button id="e3">💪 Zapózuj</button><button id="e4">📣 Pokrik arény</button><button id="e5">💬 Povedz hlášku</button></div></div>
+<h3>Poskladaj si panáčika</h3>
+<h3>Trieda</h3><div class="chips" id="cc"></div><h3>Zbraň</h3><div class="chips" id="cw"></div><h3>Pokrývka hlavy</h3><div class="chips" id="ch"></div>
+<div id="col" hidden><h3>Farba</h3></div><div class="chips" id="ck"></div>
+<h3>Mesto a hláška</h3><div class="two"><input id="nm" placeholder="@tvojnick" maxlength="31" aria-label="Meno"><input id="city" list="cl" placeholder="mesto" maxlength="30" aria-label="Mesto"><datalist id="cl"></datalist></div>
+<input id="cr" placeholder="hláška, napr. Halušky nedám!" maxlength="32" aria-label="Tvoja bojová hláška">
+<div id="how"><button class="go big" id="joinB" type="button">⚔️ Vstúpiť do arény</button><div id="msg" class="mut"></div><details><summary>Alebo napíš komentár pod ľubovoľný náš reel na Instagrame</summary><p class="mut">Skopíruj a vlož ako komentár. Panáčik sa pridá pod tvojím Instagram menom.</p><code id="cmd"></code><button class="big" id="copy" type="button">📋 Kopírovať komentár</button></details>
+<button class="big" id="demoB" type="button" hidden>⚔️ Vstúpiť (iba ukážka)</button>
+<h3>Už bojuješ?</h3><div class="two"><input id="findN" placeholder="@tvojnick" aria-label="Nájsť panáčika"><button id="findB" type="button">Nájsť ma</button></div></div>
+<button class="go big" id="save" type="button" hidden>Uložiť zmeny</button><button class="big" id="del" type="button" hidden>🗑 Zmazať môjho bojovníka</button>
+</section>
+<section class="tab" id="t-reb" hidden><h2>Rebríčky</h2><div id="stat" class="mut"></div><h3>Mestá</h3><table id="lb"></table><h3>Bojovníci</h3><table id="lp"></table></section>
+<section class="tab" id="t-lore" hidden>
+<h2>Zabi ju, kým neutečie</h2>
+<p>V aréne sa liahnu príšery. Hradby ich udržia len <b>7 dní</b>. Deň trvá celých 24 hodín.</p>
+<p>Ak príšeru dovtedy nezabijeme, <b>utečie a rozbije salaš</b>. Za arénou stoja tri. Keď padnú všetky, nastane <b>Veľký hlad</b> a sezóna sa začína odznova.</p>
+<p>Keď ju zabijeme včas, salaše prežijú a jeden zničený postavíme nanovo. Potom sa vyliahne ďalšia.</p>
+<h3>Ako sa pridať</h3><p>Zložíš si panáčika tu na webe a vstúpiš. Alebo napíšeš komentár pod ľubovoľný náš reel, napríklad <i>ninja luk koruna Nitra</i>.</p><h3>Pravidlá</h3><p>Panáčik bojuje sám, aj keď tu nie si. Každý dá denne rovnako, trieda aj zbraň menia len vzhľad a tempo. Rozhoduje, koľko nás je.</p>
+<p class="mut"><a href="/sukromie" style="color:inherit">Súkromie a zmazanie údajov</a></p>
+</section>
+</div>
+<nav id="nav" class="ui"><button data-t="boj">⚔️ Boj</button><button data-t="reb">🏆 Rebríčky</button><button data-t="lore">📜 Príbeh</button></nav>
+</div>
+<div id="studio" hidden><canvas id="reel" width="1080" height="1920"></canvas><aside>
+<h2>Reel štúdio</h2><label>Šablóna<select id="tpl"></select></label><label>Dĺžka<select id="dur"><option value="8">8 s</option><option value="15" selected>15 s</option><option value="30">30 s</option></select></label>
+<label>Úvodný text<input id="hook" maxlength="60"></label><label>Výzva na konci<input id="cta" maxlength="80"></label>
+<label><input type="checkbox" id="fx" checked> údery a hlášky</label><label><input type="checkbox" id="safe"> ukázať zóny, ktoré prekryje Instagram (nenahrá sa)</label>
+<label>Popis pre Instagram (s označením nováčikov)<textarea id="cap" rows="5" style="width:100%;font:inherit;padding:8px;border-radius:10px;background:#150e26;color:var(--ink);border:1px solid var(--line)"></textarea></label><button id="capB" type="button">📋 Kopírovať popis</button><button id="play">▶ Od začiatku</button><button class="go" id="rec">⏺ Nahrať</button><div id="recMsg" class="mut">Video je 1080×1920, bez zvuku.</div><a id="dl" hidden></a>
+</aside></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="core.js"></script>
+<script src="app.js"></script>
+<script src="studio.js"></script>
+<script>
+if(STUDIO){gate().then(()=>{startStudio();if(DEMO)demo();else sync()})}else startPlayer();
+</script></body></html>
