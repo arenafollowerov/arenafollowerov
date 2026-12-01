@@ -1,0 +1,46 @@
+<!DOCTYPE html><html lang="sk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>{{NAME}} – admin</title>
+<style>
+body{margin:0;background:#191229;color:#f4ecdc;font:15px/1.45 system-ui,sans-serif}main{max-width:760px;margin:0 auto;padding:14px;display:grid;gap:12px}
+section{background:#261a3d;border:1px solid #3a2b57;border-radius:12px;padding:12px}h2{margin:0 0 8px;font-size:17px}
+button,input,textarea{font:inherit;border-radius:8px;border:1px solid #46356b;background:#2e214a;color:inherit;padding:7px 10px}button{cursor:pointer}
+input[type=text],input[type=password],textarea{background:#150e26;width:100%;box-sizing:border-box}.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:center}
+.go{background:#ffcf4a;color:#2a1c44;font-weight:700}table{width:100%;border-collapse:collapse;font-size:13px}td{border-bottom:1px solid #3a2b57;padding:4px;overflow-wrap:anywhere}a{color:#ffcf4a}.mut{color:#b7a9d0;font-size:13px}[hidden]{display:none!important}
+</style></head><body><main>
+<section id="login"><h2>Admin</h2><form id="lf"><input type="password" id="pw" placeholder="heslo" autocomplete="current-password"><div class="row"><button class="go">Prihlásiť</button><span id="le"></span></div></form></section>
+<div id="app" hidden style="display:grid;gap:12px">
+<section><h2>Stav hry</h2><div id="st"></div><div class="row"><button class="go" id="run"></button><button data-a="newRound" data-q="Začať kolo odznova s plným zdravím?">Reset kola</button><button data-a="newSeason" data-q="Nová sezóna? Vynulujú sa body a obnovia salaše.">Nová sezóna</button><a href="/reel" target="_blank">🎬 Reel štúdio</a><a href="/" target="_blank">Otvoriť hru</a></div>
+<div class="row"><input type="text" id="hp" inputmode="numeric" placeholder="základné zdravie 1. príšery" style="width:240px"><button id="hpB">Nastaviť</button></div><div class="mut" id="hint"></div></section>
+<section><h2>Instagram</h2><div id="ig"></div><div class="row"><label><input type="checkbox" id="autoJoin"> pridávať z komentárov</label><label><input type="checkbox" id="replyComments"> odpovedať pod komentár „si v aréne“</label></div>
+<div class="row"><input type="text" id="webUrl" placeholder="adresa hry, napr. https://arena.example.sk"><input type="text" id="igHandle" placeholder="@vas_instagram"></div><div class="row"><button class="go" id="saveS">Uložiť nastavenia</button><button data-a="subscribe">Zapnúť webhooky</button></div></section>
+<section><h2>Pridať ručne</h2><div class="mut">Jeden riadok na hráča: <code>@nick astronaut gitara prilba "hláška" Nitra</code>. Funguje aj bez Instagram API.</div><textarea id="lines" rows="4"></textarea><div class="row"><button class="go" id="addB">Pridať</button><button data-a="bots">+25 testovacích</button><button data-a="clearBots" data-q="Zmazať všetkých testovacích?">Zmazať testovacích</button><span id="addR" class="mut"></span></div></section>
+<section><h2>Bojovníci</h2><input type="text" id="q" placeholder="hľadať meno alebo hlášku"><table id="ft"></table><div id="ban" class="row"></div></section>
+<section><h2>Udalosti</h2><table id="lg"></table></section>
+</div></main>
+<script>
+const $=id=>document.getElementById(id);let pw="",D=null,dirtyS=false,timer;
+try{pw=sessionStorage.getItem("bz-admin")||""}catch(_){}
+async function call(a,body){const r=await fetch("/api/admin"+(a?"/"+a:""),{method:a?"POST":"GET",headers:{Authorization:"Bearer "+pw,"Content-Type":"application/json"},body:a?JSON.stringify(body||{}):undefined});const j=await r.json();if(!r.ok)throw new Error(j.error);return j}
+const el=(tag,text)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;return e};
+function row(cells){const tr=el("tr");cells.forEach(c=>{const td=el("td");td.append(c);tr.append(td)});return tr}
+function btn(label,fn){const b=el("button",label);b.onclick=fn;return b}
+async function act(a,body,q){if(q&&!confirm(q))return;try{const r=await call(a,body);await load();return r}catch(e){alert(e.message)}}
+function draw(){const s=D;$("st").textContent=(s.running?"Beží":"Pozastavené")+" · sezóna "+s.season+" · príšera #"+(s.boss+1)+" · zdravie "+s.hp.toLocaleString("sk")+" / "+s.hp0.toLocaleString("sk")+" · deň "+(Math.min(7,Math.floor(s.elapsed/s.day)+1))+" z 7 · salaše "+s.farms+"/3 · bojovníkov "+s.count;
+ $("run").textContent=s.running?"⏸ Pozastaviť":"▶ Spustiť";
+ $("ig").textContent=s.igReady?"Instagram kľúče sú nastavené.":"Instagram ešte nie je pripojený (chýbajú premenné IG_…). Komentáre môžeš pridávať ručne nižšie.";
+ $("hint").textContent="Jeden bojovník dá "+s.daydmg.toLocaleString("sk")+" za deň, kolo má 7 dní. Prvú príšeru zabijeme za týždeň pri "+Math.ceil(s.minHp/(7*s.daydmg))+" bojovníkoch. Ďalšie príšery majú o 20 % viac zdravia.";
+ if(!dirtyS){for(const k of["autoJoin","replyComments"])$(k).checked=s.settings[k];for(const k of["webUrl","igHandle"])$(k).value=s.settings[k]}
+ const q=$("q").value.toLowerCase();$("ft").replaceChildren(...s.fighters.filter(f=>(f.name+" "+f.say).toLowerCase().includes(q)).slice(-100).reverse().map(f=>row([f.name+(f.bot?" (test)":"")+(f.npc?" (NPC)":""),f.city,f.say,"💬 "+f.hits+" · "+f.dmg,btn("Odkaz",async()=>{const u=(D.settings.webUrl||location.origin)+"/#me="+f.token;try{await navigator.clipboard.writeText(u);alert("Odkaz na úpravu skopírovaný.")}catch(_){prompt("Odkaz na úpravu:",u)}}),btn("Stíšiť",()=>act("mute",{id:f.id})),btn("Zmazať",()=>act("remove",{id:f.id},"Zmazať "+f.name+"?")),btn("Ban",()=>act("remove",{id:f.id,ban:true},"Zablokovať "+f.name+"?"))])));
+ $("ban").replaceChildren(...s.banned.map(n=>btn("Odblokovať "+n,()=>act("unban",{name:n}))));
+ $("lg").replaceChildren(...s.log.map(l=>row([new Date(l.at).toLocaleString("sk"),l.m])))}
+async function load(){D=await call();$("login").hidden=true;$("app").hidden=false;draw()}
+async function start(){try{await load();try{sessionStorage.setItem("bz-admin",pw)}catch(_){}clearInterval(timer);timer=setInterval(()=>load().catch(()=>{}),5000)}catch(e){$("le").textContent=e.message}}
+$("lf").onsubmit=e=>{e.preventDefault();pw=$("pw").value;start()};
+$("run").onclick=()=>act("running",{value:!D.running});
+$("hpB").onclick=()=>act("hp",{value:$("hp").value.replace(/\s/g,"")},"Zmeniť zdravie? Kolo sa začne odznova.");
+document.querySelectorAll("[data-a]").forEach(b=>b.onclick=()=>act(b.dataset.a,{},b.dataset.q));
+["autoJoin","replyComments","webUrl","igHandle"].forEach(k=>$(k).oninput=()=>dirtyS=true);
+$("saveS").onclick=async()=>{dirtyS=false;await act("settings",{autoJoin:$("autoJoin").checked,replyComments:$("replyComments").checked,webUrl:$("webUrl").value,igHandle:$("igHandle").value})};
+$("addB").onclick=async()=>{const r=await act("add",{lines:$("lines").value});if(r){$("addR").textContent="Pridaných: "+r.added+(r.bad.length?" · nerozpoznané: "+r.bad.join(" | "):"");$("lines").value=r.bad.join("\n")}};
+$("q").oninput=()=>D&&draw();
+if(pw)start();
+</script></body></html>
